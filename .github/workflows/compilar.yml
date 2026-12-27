@@ -1,0 +1,42 @@
+name: Compilar Dragon To Back
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar
+        run: cmake -B build -A x64
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      - name: Probar DSP
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" Installer\DragonToBack.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Subir VST3 y portable
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonToBack-VST3-y-portable
+          path: |
+            build/DragonToBack_artefacts/Release/VST3/
+            build/DragonToBack_artefacts/Release/Standalone/
+
+      - name: Subir instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonToBack-instalador
+          path: Installer/Output/*.exe
